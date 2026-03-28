@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Fraud Intelligence Dashboard</title>
+  <style>
+    :root {
+      --bg: #0a0f1a;
+      --surface: #111827;
+      --surface2: #1a2235;
+      --border: rgba(255,255,255,.08);
+      --accent: #22d07a;
+      --accent2: #f59e0b;
+      --danger: #ef4444;
+      --warn: #f59e0b;
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.52);
+      --mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, 'Segoe UI', sans-serif;
+      font-size: 14px;
+      min-height: 100vh;
+    }
+
+    /* Header */
+    .header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .header h1 { font-size: 16px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+    .header h1 span { color: var(--accent); }
+    .badge-live {
+      font-family: var(--mono);
+      font-size: 10px;
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: rgba(34,208,122,.15);
+      color: var(--accent);
+      border: 1px solid rgba(34,208,122,.3);
+      letter-spacing: .08em;
+    }
+    .header-actions { display: flex; gap: 10px; align-items: center; }
+    .btn {
+      padding: 7px 14px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      cursor: pointer; border: 1px solid var(--border); background: var(--surface2);
+      color: var(--text); transition: all .2s;
+    }
+    .btn:hover { border-color: var(--accent); color: var(--accent); }
+    .btn.primary { background: var(--accent); color: #0a0f1a; border-color: transparent; }
+    .btn.primary:hover { filter: brightness(1.1); }
+
+    /* Layout */
+    .layout { display: grid; grid-template-columns: 280px 1fr; min-height: calc(100vh - 53px); }
+
+    /* Sidebar */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+    .sidebar-section h3 {
+      font-size: 10px;
+      font-weight: 600;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 10px;
+    }
+
+    /* Filters */
+    .filter-group { display: flex; flex-direction: column; gap: 8px; }
+    .filter-group label { font-size: 12px; color: var(--muted); margin-bottom: 2px; }
+    .filter-group input, .filter-group select {
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 10px; color: var(--text);
+      font-size: 12px; width: 100%; outline: none;
+      transition: border-color .2s;
+    }
+    .filter-group input:focus, .filter-group select:focus { border-color: var(--accent); }
+    .filter-group select option { background: var(--surface); }
+
+    /* Stats mini */
+    .stats-mini { display: flex; flex-direction: column; gap: 8px; }
+    .stat-mini-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 12px; background: var(--surface2); border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+    .stat-mini-label { font-size: 12px; color: var(--muted); }
+    .stat-mini-val { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+    .c-green { color: var(--accent); }
+    .c-warn { color: var(--warn); }
+    .c-danger { color: var(--danger); }
+
+    /* Main */
+    .main { padding: 20px; overflow-x: hidden; }
+
+    /* Summary cards */
+    .summary-cards {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .summary-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .summary-card__label { font-size: 11px; color: var(--muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .08em; }
+    .summary-card__val { font-family: var(--mono); font-size: 26px; font-weight: 700; line-height: 1; }
+    .summary-card__sub { font-size: 11px; color: var(--muted); margin-top: 6px; }
+    .summary-card.danger { border-color: rgba(239,68,68,.3); }
+    .summary-card.warn { border-color: rgba(245,158,11,.3); }
+
+    /* Toolbar */
+    .toolbar {
+      display: flex; align-items: center; gap: 10px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    .toolbar-search {
+      flex: 1; min-width: 200px;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 8px 12px; color: var(--text);
+      font-size: 12px; outline: none;
+    }
+    .toolbar-search:focus { border-color: var(--accent); }
+    .tab-group { display: flex; gap: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 3px; }
+    .tab {
+      padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 500;
+      cursor: pointer; color: var(--muted); transition: all .2s;
+    }
+    .tab.active { background: var(--accent); color: #0a0f1a; font-weight: 700; }
+
+    /* Table */
+    .table-wrap {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+      overflow: hidden;
+    }
+    table { width: 100%; border-collapse: collapse; }
+    thead { background: var(--surface2); }
+    th {
+      padding: 10px 14px; text-align: left; font-size: 11px; font-weight: 600;
+      color: var(--muted); letter-spacing: .08em; text-transform: uppercase;
+      border-bottom: 1px solid var(--border); white-space: nowrap;
+    }
+    td {
+      padding: 11px 14px; font-size: 12px; border-bottom: 1px solid rgba(255,255,255,.04);
+      vertical-align: middle;
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255,255,255,.02); }
+    .mono { font-family: var(--mono); font-size: 11px; }
+
+    /* Score pill */
+    .score-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 8px; border-radius: 6px;
+      font-family: var(--mono); font-size: 12px; font-weight: 700;
+    }
+    .score-pill.high { background: rgba(239,68,68,.15); color: #ef4444; border: 1px solid rgba(239,68,68,.3); }
+    .score-pill.medium { background: rgba(245,158,11,.12); color: #f59e0b; border: 1px solid rgba(245,158,11,.25); }
+    .score-pill.low { background: rgba(34,208,122,.1); color: var(--accent); border: 1px solid rgba(34,208,122,.2); }
+
+    /* Signal tags */
+    .signal-tags { display: flex; gap: 4px; flex-wrap: wrap; }
+    .sig {
+      font-size: 10px; padding: 2px 6px; border-radius: 4px;
+      font-family: var(--mono); letter-spacing: .04em;
+    }
+    .sig.fp { background: rgba(239,68,68,.12); color: #f87171; }
+    .sig.ip { background: rgba(245,158,11,.12); color: #fbbf24; }
+    .sig.sub { background: rgba(99,102,241,.15); color: #a5b4fc; }
+
+    .status-dot {
+      width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 5px;
+    }
+    .dot-new { background: var(--accent); }
+    .dot-review { background: var(--warn); }
+    .dot-blocked { background: var(--danger); }
+    .dot-cleared { background: #6b7280; }
+
+    /* Detail panel */
+    .detail-panel {
+      position: fixed; right: 0; top: 0; bottom: 0; width: 380px;
+      background: var(--surface); border-left: 1px solid var(--border);
+      padding: 20px; overflow-y: auto; z-index: 100;
+      transform: translateX(100%); transition: transform .28s cubic-bezier(.22,1,.36,1);
+    }
+    .detail-panel.open { transform: translateX(0); }
+    .detail-panel h2 { font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+    .detail-close {
+      position: absolute; top: 16px; right: 16px;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 6px; color: var(--text); cursor: pointer;
+      padding: 4px 8px; font-size: 12px;
+    }
+    .detail-close:hover { border-color: var(--accent); }
+    .detail-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+    .detail-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+    .detail-val { font-family: var(--mono); font-size: 12px; word-break: break-all; }
+    .divider { height: 1px; background: var(--border); margin: 16px 0; }
+    .score-bar { height: 6px; border-radius: 3px; background: var(--surface2); margin-top: 6px; overflow: hidden; }
+    .score-bar-fill { height: 100%; border-radius: 3px; transition: width .6s ease; }
+
+    /* Empty state */
+    .empty { text-align: center; padding: 48px 0; color: var(--muted); font-size: 13px; }
+
+    /* Demo notice */
+    .demo-notice {
+      background: rgba(245,158,11,.08); border: 1px solid rgba(245,158,11,.2);
+      border-radius: 8px; padding: 10px 14px; font-size: 12px; color: #fbbf24;
+      margin-bottom: 16px;
+    }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .summary-cards { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="header">
+  <h1>🔍 Fraud Intelligence <span>Dashboard</span> <span class="badge-live">DEMO</span></h1>
+  <div class="header-actions">
+    <span style="font-size:12px;color:var(--muted)" id="lastUpdate">–</span>
+    <button class="btn primary" onclick="loadData()">↺ Refresh</button>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <h3>Filters</h3>
+      <div class="filter-group">
+        <label>Min confidence score</label>
+        <input type="range" id="scoreFilter" min="0" max="100" value="0" oninput="applyFilters(); document.getElementById('scoreVal').textContent=this.value">
+        <span style="font-family:var(--mono);font-size:11px;color:var(--accent)" id="scoreVal">0</span>
+      </div>
+      <div class="filter-group" style="margin-top:10px">
+        <label>Signal type</label>
+        <select id="signalFilter" onchange="applyFilters()">
+          <option value="all">All signals</option>
+          <option value="fp">Fingerprint match</option>
+          <option value="ip">IP match</option>
+          <option value="sub">Subnet match</option>
+        </select>
+      </div>
+      <div class="filter-group" style="margin-top:10px">
+        <label>Status</label>
+        <select id="statusFilter" onchange="applyFilters()">
+          <option value="all">All</option>
+          <option value="new">New</option>
+          <option value="review">Under review</option>
+          <option value="blocked">Blocked</option>
+          <option value="cleared">Cleared</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="sidebar-section">
+      <h3>Session stats</h3>
+      <div class="stats-mini" id="sessionStats">
+        <div class="stat-mini-row">
+          <span class="stat-mini-label">Total alerts</span>
+          <span class="stat-mini-val c-green" id="st-total">–</span>
+        </div>
+        <div class="stat-mini-row">
+          <span class="stat-mini-label">HIGH severity</span>
+          <span class="stat-mini-val c-danger" id="st-high">–</span>
+        </div>
+        <div class="stat-mini-row">
+          <span class="stat-mini-label">MEDIUM severity</span>
+          <span class="stat-mini-val c-warn" id="st-medium">–</span>
+        </div>
+        <div class="stat-mini-row">
+          <span class="stat-mini-label">Avg score</span>
+          <span class="stat-mini-val" id="st-avg">–</span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="demo-notice">
+      ⚠️ Demo mode — showing synthetic data. In production, connect a webhook endpoint that POSTs fingerprint/IP/subnet signals to <code>/api/alerts</code>.
+    </div>
+
+    <div class="summary-cards">
+      <div class="summary-card">
+        <div class="summary-card__label">Total alerts</div>
+        <div class="summary-card__val c-green" id="card-total">–</div>
+        <div class="summary-card__sub">last 24h</div>
+      </div>
+      <div class="summary-card danger">
+        <div class="summary-card__label">HIGH confidence</div>
+        <div class="summary-card__val c-danger" id="card-high">–</div>
+        <div class="summary-card__sub">score ≥ 75</div>
+      </div>
+      <div class="summary-card warn">
+        <div class="summary-card__label">MEDIUM confidence</div>
+        <div class="summary-card__val c-warn" id="card-medium">–</div>
+        <div class="summary-card__sub">score 40–74</div>
+      </div>
+      <div class="summary-card">
+        <div class="summary-card__label">Avg confidence</div>
+        <div class="summary-card__val" id="card-avg">–</div>
+        <div class="summary-card__sub">weighted score</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input class="toolbar-search" type="text" id="searchInput" placeholder="Search by user ID, fingerprint, IP..." oninput="applyFilters()">
+      <div class="tab-group">
+        <div class="tab active" data-tab="all" onclick="switchTab(this)">All</div>
+        <div class="tab" data-tab="high" onclick="switchTab(this)">HIGH</div>
+        <div class="tab" data-tab="medium" onclick="switchTab(this)">MEDIUM</div>
+        <div class="tab" data-tab="low" onclick="switchTab(this)">LOW</div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Status</th>
+            <th>User ID</th>
+            <th>Score</th>
+            <th>Signals</th>
+            <th>Fingerprint</th>
+            <th>IP Address</th>
+            <th>Detected</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="alertsBody">
+          <tr><td colspan="8" class="empty">Loading…</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- Detail panel -->
+<div class="detail-panel" id="detailPanel">
+  <button class="detail-close" onclick="closeDetail()">✕ Close</button>
+  <h2>Alert Detail</h2>
+  <div id="detailContent"></div>
+</div>
+
+<script>
+// =====================================================
+//  Fraud Intelligence Dashboard
+//  Signals: fingerprint match (FP), IP match (IP),
+//           subnet match (SUB)
+//  Score formula: FP * 0.50 + IP * 0.30 + SUB * 0.20
+//  HIGH >= 75, MEDIUM 40-74, LOW < 40
+// =====================================================
+
+const WEIGHTS = { fp: 0.50, ip: 0.30, sub: 0.20 };
+const SIGNALS_MAX = { fp: 100, ip: 100, sub: 100 };
+
+let allAlerts = [];
+let filtered = [];
+let activeTab = 'all';
+
+// ---- Demo data generator ----
+function randId() {
+  return 'usr_' + Math.random().toString(36).slice(2, 10);
+}
+function randFp() {
+  return Math.random().toString(36).slice(2, 18).toUpperCase();
+}
+function randIp() {
+  return `${randInt(10,220)}.${randInt(0,255)}.${randInt(0,255)}.${randInt(1,254)}`;
+}
+function randInt(a, b) {
+  return Math.floor(Math.random() * (b - a + 1)) + a;
+}
+function generateAlerts(n) {
+  const statuses = ['new','new','review','review','blocked','cleared'];
+  const ago = (m) => {
+    const d = new Date(Date.now() - m * 60000);
+    return d.toLocaleTimeString('en-GB', {hour:'2-digit',minute:'2-digit'})
+      + ' · ' + d.toLocaleDateString('en-GB', {day:'2-digit',month:'short'});
+  };
+
+  return Array.from({length: n}, (_, i) => {
+    const fpScore = randInt(0, 100);
+    const ipScore = randInt(0, 100);
+    const subScore = randInt(0, 100);
+    const confidence = Math.round(fpScore * WEIGHTS.fp + ipScore * WEIGHTS.ip + subScore * WEIGHTS.sub);
+
+    const signals = [];
+    if (fpScore >= 60) signals.push('fp');
+    if (ipScore >= 60) signals.push('ip');
+    if (subScore >= 60) signals.push('sub');
+
+    return {
+      id: 'ALT-' + String(1000 + i).padStart(4, '0'),
+      userId: randId(),
+      fingerprint: randFp(),
+      ip: randIp(),
+      subnet: randIp().split('.').slice(0,3).join('.') + '.0/24',
+      fpScore, ipScore, subScore,
+      confidence,
+      signals,
+      severity: confidence >= 75 ? 'high' : confidence >= 40 ? 'medium' : 'low',
+      status: statuses[randInt(0, statuses.length - 1)],
+      detectedAt: ago(randInt(1, 1440)),
+      accounts: randInt(2, 8),
+    };
+  }).sort((a, b) => b.confidence - a.confidence);
+}
+
+function loadData() {
+  document.getElementById('lastUpdate').textContent = 'Updated ' + new Date().toLocaleTimeString();
+  allAlerts = generateAlerts(40);
+  applyFilters();
+  updateStats();
+}
+
+function updateStats() {
+  const high = allAlerts.filter(a => a.severity === 'high').length;
+  const medium = allAlerts.filter(a => a.severity === 'medium').length;
+  const avg = Math.round(allAlerts.reduce((s, a) => s + a.confidence, 0) / allAlerts.length);
+  document.getElementById('card-total').textContent = allAlerts.length;
+  document.getElementById('card-high').textContent = high;
+  document.getElementById('card-medium').textContent = medium;
+  document.getElementById('card-avg').textContent = avg;
+  document.getElementById('st-total').textContent = allAlerts.length;
+  document.getElementById('st-high').textContent = high;
+  document.getElementById('st-medium').textContent = medium;
+  document.getElementById('st-avg').textContent = avg;
+}
+
+function applyFilters() {
+  const search = document.getElementById('searchInput').value.toLowerCase();
+  const minScore = parseInt(document.getElementById('scoreFilter').value);
+  const signalF = document.getElementById('signalFilter').value;
+  const statusF = document.getElementById('statusFilter').value;
+
+  filtered = allAlerts.filter(a => {
+    if (activeTab !== 'all' && a.severity !== activeTab) return false;
+    if (a.confidence < minScore) return false;
+    if (signalF !== 'all' && !a.signals.includes(signalF)) return false;
+    if (statusF !== 'all' && a.status !== statusF) return false;
+    if (search && !a.userId.includes(search) && !a.fingerprint.toLowerCase().includes(search) && !a.ip.includes(search)) return false;
+    return true;
+  });
+
+  renderTable();
+}
+
+function switchTab(el) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  el.classList.add('active');
+  activeTab = el.dataset.tab;
+  applyFilters();
+}
+
+function scorePill(severity, score) {
+  return `<span class="score-pill ${severity}">${score}</span>`;
+}
+
+function statusDot(status) {
+  const map = { new: 'dot-new', review: 'dot-review', blocked: 'dot-blocked', cleared: 'dot-cleared' };
+  const labels = { new: 'New', review: 'Review', blocked: 'Blocked', cleared: 'Cleared' };
+  return `<span class="status-dot ${map[status]}"></span>${labels[status]}`;
+}
+
+function signalTags(signals) {
+  const labels = { fp: 'FP', ip: 'IP', sub: 'SUB' };
+  if (!signals.length) return '<span style="color:var(--muted);font-size:11px">none</span>';
+  return signals.map(s => `<span class="sig ${s}">${labels[s]}</span>`).join('');
+}
+
+function renderTable() {
+  const tbody = document.getElementById('alertsBody');
+  if (!filtered.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="empty">No alerts match the current filters.</td></tr>';
+    return;
+  }
+  tbody.innerHTML = filtered.map(a => `
+    <tr style="cursor:pointer" onclick="openDetail('${a.id}')">
+      <td>${statusDot(a.status)}</td>
+      <td class="mono">${a.userId}</td>
+      <td>${scorePill(a.severity, a.confidence)}</td>
+      <td><div class="signal-tags">${signalTags(a.signals)}</div></td>
+      <td class="mono" style="color:var(--muted)">${a.fingerprint.slice(0,12)}…</td>
+      <td class="mono">${a.ip}</td>
+      <td style="color:var(--muted)">${a.detectedAt}</td>
+      <td><button class="btn" style="padding:4px 8px;font-size:11px" onclick="event.stopPropagation();openDetail('${a.id}')">Details</button></td>
+    </tr>
+  `).join('');
+}
+
+function openDetail(id) {
+  const a = allAlerts.find(x => x.id === id);
+  if (!a) return;
+
+  const barColor = a.severity === 'high' ? '#ef4444' : a.severity === 'medium' ? '#f59e0b' : '#22d07a';
+
+  document.getElementById('detailContent').innerHTML = `
+    <div class="detail-row">
+      <div class="detail-label">Alert ID</div>
+      <div class="detail-val">${a.id}</div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-label">User ID</div>
+      <div class="detail-val">${a.userId}</div>
+    </div>
+    <div class="detail-row">
+      <div class="detail-label">Detected accounts</div>
+      <div class="detail-val">${a.accounts} accounts linked</div>
+    </div>
+    <div class="divider"></div>
+
+    <div class="detail-row">
+      <div class="detail-label">Confidence score</div>
+      <div class="detail-val">${scorePill(a.severity, a.confidence)}</div>
+      <div class="score-bar"><div class="score-bar-fill" style="width:${a.confidence}%;background:${barColor}"></div></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="detail-row">
+      <div class="detail-label">Fingerprint (weight 50%)</div>
+      <div class="detail-val">${a.fingerprint}</div>
+      <div class="score-bar"><div class="score-bar-fill" style="width:${a.fpScore}%;background:#ef4444"></div></div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">IP Address (weight 30%)</div>
+      <div class="detail-val">${a.ip}</div>
+      <div class="score-bar"><div class="score-bar-fill" style="width:${a.ipScore}%;background:#f59e0b"></div></div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Subnet (weight 20%)</div>
+      <div class="detail-val">${a.subnet}</div>
+      <div class="score-bar"><div class="score-bar-fill" style="width:${a.subScore}%;background:#a5b4fc"></div></div>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="detail-row">
+      <div class="detail-label">Score formula</div>
+      <div class="detail-val" style="color:var(--muted);font-size:11px">
+        FP(${a.fpScore}) × 0.50 + IP(${a.ipScore}) × 0.30 + SUB(${a.subScore}) × 0.20 = <strong style="color:var(--text)">${a.confidence}</strong>
+      </div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Status</div>
+      <div class="detail-val">${statusDot(a.status)}</div>
+    </div>
+
+    <div class="detail-row">
+      <div class="detail-label">Detected at</div>
+      <div class="detail-val">${a.detectedAt}</div>
+    </div>
+  `;
+
+  document.getElementById('detailPanel').classList.add('open');
+}
+
+function closeDetail() {
+  document.getElementById('detailPanel').classList.remove('open');
+}
+
+// Init
+loadData();
+</script>
+</body>
+</html>
